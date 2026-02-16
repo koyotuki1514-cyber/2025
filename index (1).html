@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<title>外注管理アプリ</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'DM Sans','Noto Sans JP',sans-serif;background:#FAFAFA;color:#171717;-webkit-font-smoothing:antialiased}
+input:focus,select:focus{border-color:#171717!important;box-shadow:0 0 0 3px rgba(0,0,0,.06)}
+::selection{background:rgba(0,0,0,.08)}
+input::placeholder{color:#A3A3A3}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script type="text/babel" data-type="module">
+const { useState, useCallback } = React;
+
+/* ═══════════════════════════════════════════════
+   SVG ICON SYSTEM - Lucide-inspired line icons
+   ═══════════════════════════════════════════════ */
+const I = {
+  camera: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>,
+  edit: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>,
+  pkg: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M16.5 9.4l-9-5.19M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 002 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>,
+  home: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
+  tag: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>,
+  dollar: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>,
+  users: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>,
+  check: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>,
+  plus: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>,
+  search: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>,
+  back: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>,
+  logout: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>,
+  x: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
+  truck: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>,
+  alert: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>,
+  image: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>,
+  arrowR: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 6 15 12 9 18"/></svg>,
+  crown: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M2 20h20l-2-14-5 5-3-7-3 7-5-5z"/></svg>,
+  ruler: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21.2 8.4c.5.38.8.97.8 1.6v10a2 2 0 01-2 2H4a2 2 0 01-2-2V10a2 2 0 01.8-1.6L12 2l9.2 6.4z"/><line x1="6" y1="22" x2="6" y2="17"/><line x1="10" y1="22" x2="10" y2="15"/><line x1="14" y1="22" x2="14" y2="17"/><line x1="18" y1="22" x2="18" y2="15"/></svg>,
+  shoppingBag: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>,
+  chart: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>,
+  inbox: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/></svg>,
+  memo: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>,
+  chevDown: (c="#currentColor",s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round"><polyline points="6 9 12 15 18 9"/></svg>,
+  arrowL: (c="#currentColor",s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round"><polyline points="19 12 5 12"/><polyline points="12 19 5 12 12 5"/></svg>,
+  menu: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>,
+  receipt: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 3 2V2l-3 2-3-2-3 2-3-2-3 2-3-2z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>,
+  cart: (c="#currentColor",s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6"/></svg>,
+};
+
+/* ═══════════════════════════════════════════════
+   DESIGN TOKENS
+   ═══════════════════════════════════════════════ */
+const T = {
+  bg: "#FAFAFA",
+  surface: "#FFFFFF",
+  surfaceAlt: "#F5F5F5",
+  border: "#EAEAEA",
+  borderHover: "#D4D4D4",
+  text: "#171717",
+  textSecondary: "#525252",
+  textTertiary: "#A3A3A3",
+  textInverse: "#FFFFFF",
+  accent: "#171717",
+  accentSoft: "#F5F5F5",
+  red: "#EF4444",
+  redSoft: "#FEF2F2",
+  green: "#10B981",
+  greenSoft: "#ECFDF5",
+  blue: "#3B82F6",
+  blueSoft: "#EFF6FF",
+  amber: "#F59E0B",
+  amberSoft: "#FFFBEB",
+  purple: "#8B5CF6",
+  purpleSoft: "#F5F3FF",
+  radius: 10,
+  radiusSm: 6,
+  radiusLg: 16,
+  shadow: "0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.06)",
+  shadowMd: "0 4px 6px rgba(0,0,0,0.04), 0 2px 4px rgba(0,0,0,0.06)",
+  font: "'DM Sans', 'Noto Sans JP', -apple-system, sans-serif",
+  mono: "'DM Mono', 'SF Mono', monospace",
+};
+
+/* ═══════════════════════════════════════════════
+   DATA
+   ═══════════════════════════════════════════════ */
+const CATEGORIES=["トップス","ボトムス","アウター","ワンピース","スカート","シャツ/ブラウス","ニット/セーター","Tシャツ","ジャケット","コート","デニム","バッグ","靴","アクセサリー","その他"];
+const SIZES=["XXS","XS","S","M","L","XL","XXL","FREE"];
+const CONDITIONS=["新品・未使用","未使用に近い","目立った傷や汚れなし","やや傷や汚れあり","傷や汚れあり"];
+const PLATFORMS=["メルカリ","ヤフーフリマ","ペイペイ","ラクマ","メルカリショップ","ジモティ","ヤフオク"];
+const COLORS_L=["ブラック","ホワイト","グレー","ネイビー","ブルー","レッド","ピンク","ベージュ","ブラウン","グリーン","イエロー","パープル","オレンジ"];
+const MAX_PHOTOS=20;
+const INIT_USERS=[
+  {id:"admin",name:"管理者",password:"1234",roles:["admin","photographer","lister","shipper"],color:T.red,active:true},
+  {id:"photo1",name:"古橋",password:"1111",roles:["photographer"],color:T.purple,active:true},
+  {id:"list1",name:"Aさん",password:"2222",roles:["lister"],color:T.blue,active:true},
+  {id:"ship1",name:"発送太郎",password:"3333",roles:["shipper"],color:T.amber,active:true},
+];
+const ROLE_LABEL={admin:"管理者",photographer:"撮影",lister:"出品",shipper:"発送"};
+const ROLE_ICON={admin:I.crown,photographer:I.camera,lister:I.edit,shipper:I.truck};
+const ROLE_LIST=["photographer","lister","shipper"];
+const rolesLabel=(roles)=>roles.map(r=>ROLE_LABEL[r]).join(" / ");
+
+const INIT_P=[
+  {id:"a0001",title:"UGG モカシン スエード ピンク 25cm",photos:[],photographerId:"photo1",photoDate:"2025-11-01",category:"靴",size:"25cm",color:"ピンク",condition:"目立った傷や汚れなし",bust:"",length:"",shoulder:"",sleeve:"",waist:"",hip:"",brand:"UGG",memo:"",listerId:"list1",listDate:"2025-11-12",platforms:["メルカリ"],soldDate:"2025-11-06",soldPlatform:"メルカリ",price:4900,shipping:215,commission:490,shipperId:"ship1",shipDate:"2025-11-07",status:"shipped"},
+  {id:"a0002",title:"HIMIKO 本革パンプス キャメル 24.5",photos:[],photographerId:"photo1",photoDate:"2025-11-04",category:"靴",size:"24.5cm",color:"ベージュ",condition:"未使用に近い",bust:"",length:"",shoulder:"",sleeve:"",waist:"",hip:"",brand:"HIMIKO",memo:"",listerId:"list1",listDate:"2025-11-05",platforms:["メルカリ","ヤフーフリマ"],soldDate:"",soldPlatform:"",price:"",shipping:"",commission:"",shipperId:"",shipDate:"",status:"listed"},
+  {id:"a0003",title:"whoop-de-doo レースアップブーツ 本革 26cm",photos:[],photographerId:"photo1",photoDate:"2025-12-10",category:"靴",size:"26cm",color:"ブラック",condition:"目立った傷や汚れなし",bust:"",length:"",shoulder:"",sleeve:"",waist:"",hip:"",brand:"whoop-de-doo",memo:"",listerId:"list1",listDate:"2025-12-19",platforms:["メルカリ"],soldDate:"",soldPlatform:"",price:"",shipping:"",commission:"",shipperId:"",shipDate:"",status:"listed"},
+  {id:"a0004",title:"ユニクロ カシミヤ Vネックニット M",photos:[],photographerId:"photo1",photoDate:"2026-01-15",category:"ニット/セーター",size:"M",color:"ネイビー",condition:"目立った傷や汚れなし",bust:"52",length:"64",shoulder:"44",sleeve:"58",waist:"",hip:"",brand:"UNIQLO",memo:"",listerId:"list1",listDate:"2026-01-14",platforms:["メルカリ","ラクマ"],soldDate:"2026-01-20",soldPlatform:"メルカリ",price:1500,shipping:215,commission:150,shipperId:"",shipDate:"",status:"sold"},
+  {id:"a0005",title:"",photos:[],photographerId:"photo1",photoDate:"2026-02-01",category:"アウター",size:"L",color:"ネイビー",condition:"未使用に近い",bust:"55",length:"70",shoulder:"46",sleeve:"62",waist:"",hip:"",brand:"BEAMS",memo:"タグ付き",listerId:"",listDate:"",platforms:[],soldDate:"",soldPlatform:"",price:"",shipping:"",commission:"",shipperId:"",shipDate:"",status:"draft"},
+  {id:"a0006",title:"",photos:[],photographerId:"photo1",photoDate:"2026-02-05",category:"ボトムス",size:"M",color:"ブルー",condition:"目立った傷や汚れなし",bust:"",length:"95",shoulder:"",sleeve:"",waist:"38",hip:"48",brand:"Levi's",memo:"",listerId:"",listDate:"",platforms:[],soldDate:"",soldPlatform:"",price:"",shipping:"",commission:"",shipperId:"",shipDate:"",status:"photographed"},
+];
+const INIT_CF=[
+  {id:1,date:"2026-02-14",type:"income",category:"メルカリ入金",amount:100000,note:"2025年01月分"},
+  {id:2,date:"2026-02-13",type:"expense",category:"外注費",amount:300,note:"11月分"},
+  {id:3,date:"2026-02-11",type:"expense",category:"備品",amount:41141,note:"Amazon"},
+  {id:4,date:"2026-01-01",type:"expense",category:"固定費",amount:2500,note:"メルアシスト"},
+];
+const INIT_SUPPLIES=[
+  {id:1,date:"2026-02-10",userId:"photo1",item:"撮影用ライト",amount:3980,note:"Amazon購入",receipt:null},
+  {id:2,date:"2026-02-13",userId:"ship1",item:"梱包テープ 5巻",amount:1280,note:"",receipt:null},
+  {id:3,date:"2026-01-25",userId:"list1",item:"スマホスタンド",amount:1500,note:"撮影補助用",receipt:null},
+];
+
+const fmt=n=>(n!=null&&n!==""&&!isNaN(n))?`¥${Number(n).toLocaleString()}`:"";
+const nextPId=ps=>{const ns=ps.map(p=>parseInt(p.id.replace(/\D/g,""),10)).filter(n=>!isNaN(n));return "a"+String((ns.length?Math.max(...ns):0)+1).padStart(4,"0");};
+const calcInc=(p,s,c)=>{const pv=Number(p)||0,sv=Number(s)||0,cv=Number(c)||0;return pv>0?pv-sv-cv:0;};
+const uName=(id,users)=>(users||[]).find(u=>u.id===id)?.name||"";
+const idColor=id=>{const cs=[T.red,T.blue,T.green,T.amber,T.purple,"#EC4899","#06B6D4","#84CC16"];let h=0;for(let i=0;i<id.length;i++)h=id.charCodeAt(i)+((h<<5)-h);return cs[Math.abs(h)%cs.length];};
+
+/* ═══════════════════════════════════════════════
+   SHARED UI COMPONENTS
+   ═══════════════════════════════════════════════ */
+
+function Thumb({product:p,size=72}){
+  const photo=p.photos?.length>0?p.photos[0]:null;
+  if(photo)return <div style={{width:size,height:size,borderRadius:T.radius,overflow:"hidden",flexShrink:0,background:T.surfaceAlt}}><img src={photo.url} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/></div>;
+  const c=idColor(p.id);
+  return <div style={{width:size,height:size,borderRadius:T.radius,background:T.surfaceAlt,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,border:`1px solid ${T.border}`}}><span style={{fontSize:size*.22,fontWeight:700,color:T.textTertiary,fontFamily:T.mono,letterSpacing:"-0.02em"}}>{p.id.slice(-4)}</span></div>;
+}
+
+function StatusBadge({status}){
+  const m={draft:{l:"下書き",bg:T.amberSoft,c:T.amber},photographed:{l:"撮影済",bg:T.purpleSoft,c:T.purple},listed:{l:"出品中",bg:T.blueSoft,c:T.blue},sold:{l:"売約済",bg:T.amberSoft,c:T.amber},shipping:{l:"発送待",bg:T.redSoft,c:T.red},shipped:{l:"完了",bg:T.greenSoft,c:T.green}};
+  const s=m[status]||m.listed;
+  return <span style={{fontSize:11,padding:"3px 8px",borderRadius:4,background:s.bg,color:s.c,fontWeight:600,letterSpacing:"0.01em",lineHeight:1}}>{s.l}</span>;
+}
+
+function TopBar({title,left,right}){
+  return <div style={{position:"sticky",top:0,zIndex:60,background:"rgba(255,255,255,0.92)",backdropFilter:"blur(12px)",WebkitBackdropFilter:"blur(12px)",borderBottom:`1px solid ${T.border}`,padding:"0 16px",height:52,display:"flex",alignItems:"center",gap:8}}>
+    {left}<div style={{flex:1,fontSize:17,fontWeight:700,color:T.text,letterSpacing:"-0.01em"}}>{title}</div>{right||<div style={{width:36}}/>}
+  </div>;
+}
+
+function BackBtn({onClick}){return <button onClick={onClick} style={{background:"none",border:"none",cursor:"pointer",color:T.text,padding:4,display:"flex"}}>{I.back(T.text,22)}</button>;}
+
+function Btn({children,onClick,variant="primary",disabled,icon,full=true,style:s}){
+  const styles={
+    primary:{background:T.accent,color:T.textInverse,border:"none",fontWeight:600},
+    secondary:{background:T.surface,color:T.text,border:`1.5px solid ${T.border}`,fontWeight:600},
+    danger:{background:T.red,color:T.textInverse,border:"none",fontWeight:600},
+    ghost:{background:"transparent",color:T.textSecondary,border:"none",fontWeight:500},
+  };
+  const st=styles[variant]||styles.primary;
+  return <button onClick={onClick} disabled={disabled} style={{width:full?"100%":"auto",height:48,borderRadius:T.radius,fontSize:15,...st,cursor:disabled?"not-allowed":"pointer",fontFamily:T.font,display:"flex",alignItems:"center",justifyContent:"center",gap:8,opacity:disabled?.4:1,transition:"opacity .15s",padding:"0 20px",...s}}>
+    {icon}{children}
+  </button>;
+}
+
+function Field({label,value,onChange,type="text",placeholder,required,disabled,suffix,options,multiOptions}){
+  const base={width:"100%",padding:"12px 14px",border:`1.5px solid ${T.border}`,borderRadius:T.radiusSm,fontSize:16,color:T.text,background:disabled?T.surfaceAlt:T.surface,outline:"none",boxSizing:"border-box",fontFamily:T.font,height:48,WebkitAppearance:"none",transition:"border-color .15s"};
+  if(options)return <div style={{marginBottom:16}}>{label&&<label style={{fontSize:13,fontWeight:500,color:T.textSecondary,marginBottom:6,display:"block"}}>{label}{required&&<span style={{color:T.red}}> *</span>}</label>}<select style={base} value={value||""} onChange={e=>onChange(e.target.value)}><option value="">選択してください</option>{options.map(o=><option key={typeof o==="string"?o:o.value} value={typeof o==="string"?o:o.value}>{typeof o==="string"?o:o.label}</option>)}</select></div>;
+  if(multiOptions)return <div style={{marginBottom:16}}>{label&&<label style={{fontSize:13,fontWeight:500,color:T.textSecondary,marginBottom:6,display:"block"}}>{label}</label>}<div style={{display:"flex",flexWrap:"wrap",gap:8}}>{multiOptions.map(o=>{const on=(value||[]).includes(o);return <button key={o} onClick={()=>onChange(on?(value||[]).filter(v=>v!==o):[...(value||[]),o])} style={{padding:"8px 16px",borderRadius:24,fontSize:13,fontWeight:on?600:400,cursor:"pointer",border:on?`1.5px solid ${T.accent}`:`1.5px solid ${T.border}`,background:on?T.accent:T.surface,color:on?T.textInverse:T.textSecondary,fontFamily:T.font,transition:"all .15s"}}>{o}</button>;})}</div></div>;
+  return <div style={{marginBottom:16}}>{label&&<label style={{fontSize:13,fontWeight:500,color:T.textSecondary,marginBottom:6,display:"block"}}>{label}{required&&<span style={{color:T.red}}> *</span>}</label>}<div style={{position:"relative"}}><input style={base} type={type} value={value||""} onChange={e=>onChange(e.target.value)} placeholder={placeholder} disabled={disabled} inputMode={type==="number"?"numeric":undefined}/>{suffix&&<span style={{position:"absolute",right:14,top:"50%",transform:"translateY(-50%)",color:T.textTertiary,fontSize:13}}>{suffix}</span>}</div></div>;
+}
+
+function Toast({m,v}){return <div style={{position:"fixed",top:64,left:"50%",transform:`translateX(-50%) translateY(${v?0:-12}px)`,background:T.accent,color:T.textInverse,padding:"10px 20px",borderRadius:T.radius,fontSize:14,fontWeight:600,opacity:v?1:0,transition:"all .25s",zIndex:1200,display:"flex",alignItems:"center",gap:8,boxShadow:T.shadowMd}}>{I.check(T.textInverse,16)}{m}</div>;}
+
+function KPIRow({items}){
+  return <div style={{display:"flex",gap:1,background:T.border,borderRadius:T.radiusLg,overflow:"hidden",margin:"12px 16px"}}>
+    {items.map((it,i)=><div key={i} style={{flex:1,textAlign:"center",padding:"16px 8px",background:T.surface}}>
+      <div style={{display:"flex",justifyContent:"center",marginBottom:6,opacity:.5}}>{it.icon}</div>
+      <div style={{fontSize:20,fontWeight:700,color:it.color||T.text,fontFamily:T.mono,letterSpacing:"-0.02em"}}>{it.value}</div>
+      <div style={{fontSize:11,color:T.textTertiary,marginTop:2,fontWeight:500}}>{it.label}</div>
+    </div>)}
+  </div>;
+}
+
+function SH({title,count,right}){return <div style={{display:"flex",alignItems:"center",padding:"20px 16px 8px"}}><div style={{flex:1,fontSize:14,fontWeight:700,color:T.text,letterSpacing:"-0.01em"}}>{title}{count!=null&&<span style={{color:T.textTertiary,fontWeight:400}}> ({count})</span>}</div>{right}</div>;}
+
+function ProdItem({product:p,onClick,showPrice,showProfit}){
+  const inc=calcInc(p.price,p.shipping,p.commission);
+  return <button onClick={onClick} style={{display:"flex",gap:14,width:"100%",textAlign:"left",background:T.surface,border:"none",padding:"14px 16px",cursor:"pointer",fontFamily:T.font,borderBottom:`1px solid ${T.border}`,transition:"background .1s"}}
+    onMouseEnter={e=>e.currentTarget.style.background=T.surfaceAlt}
+    onMouseLeave={e=>e.currentTarget.style.background=T.surface}>
+    <Thumb product={p}/>
+    <div style={{flex:1,minWidth:0,display:"flex",flexDirection:"column",justifyContent:"center",gap:4}}>
+      <div style={{fontSize:14,color:T.text,fontWeight:500,lineHeight:1.4,display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{p.title||`${p.category||"商品"} ${p.color||""} ${p.size||""}`}</div>
+      <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
+        <StatusBadge status={p.status}/>
+        {showPrice&&p.price&&<span style={{fontSize:15,fontWeight:700,color:T.text,fontFamily:T.mono}}>{fmt(p.price)}</span>}
+        {showProfit&&inc>0&&<span style={{fontSize:12,fontWeight:600,color:T.green}}>+{fmt(inc)}</span>}
+      </div>
+      {p.platforms?.length>0&&<div style={{fontSize:11,color:T.textTertiary}}>{p.platforms.join(" / ")}</div>}
+    </div>
+    <div style={{display:"flex",alignItems:"center",opacity:.3}}>{I.arrowR(T.textTertiary,16)}</div>
+  </button>;
+}
+
+function NavBar({tabs,active,onChange}){
+  return <div style={{position:"fixed",bottom:0,left:0,right:0,background:"rgba(255,255,255,0.95)",backdropFilter:"blur(12px)",WebkitBackdropFilter:"blur(12px)",borderTop:`1px solid ${T.border}`,display:"flex",zIndex:100,paddingBottom:"env(safe-area-inset-bottom,0)",maxWidth:480,margin:"0 auto"}}>
+    {tabs.map(t=><button key={t.id} onClick={()=>onChange(t.id)} style={{flex:1,padding:"8px 0 6px",background:"none",border:"none",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:2,color:active===t.id?T.accent:T.textTertiary,fontFamily:T.font,position:"relative",transition:"color .15s"}}>
+      {t.iconFn(active===t.id?T.accent:T.textTertiary,20)}
+      <span style={{fontSize:10,fontWeight:active===t.id?700:500}}>{t.label}</span>
+      {t.badge>0&&<span style={{position:"absolute",top:4,marginLeft:20,background:T.red,color:"#fff",fontSize:9,fontWeight:700,padding:"1px 5px",borderRadius:10,lineHeight:"14px"}}>{t.badge}</span>}
+    </button>)}
+  </div>;
+}
+
+function Card({children,style:s}){return <div style={{background:T.surface,borderRadius:T.radiusLg,padding:20,marginBottom:12,border:`1px solid ${T.border}`,...s}}>{children}</div>;}
+function CardTitle({children,icon}){return <div style={{fontSize:14,fontWeight:700,color:T.text,marginBottom:14,display:"flex",alignItems:"center",gap:8}}>{icon}{children}</div>;}
+
+/* ═══════════════════════════════════════════════
+   SIDE DRAWER - Role switcher
+   ═══════════════════════════════════════════════ */
+const ROLE_COLOR={admin:T.red,photographer:T.purple,lister:T.blue,shipper:T.amber};
+const ROLE_BG={admin:T.redSoft,photographer:T.purpleSoft,lister:T.blueSoft,shipper:T.amberSoft};
+const ROLE_DESC={admin:"ダッシュボード・設定",photographer:"商品の撮影・採寸",lister:"出品・販売管理",shipper:"発送処理"};
+
+function SideDrawer({open,onClose,user,activeRole,onSwitchRole,onLogout}){
+  if(!user)return null;
+  return <>
+    {open&&<div onClick={onClose} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.35)",zIndex:200,transition:"opacity .2s"}}/>}
+    <div style={{position:"fixed",top:0,left:0,bottom:0,width:280,background:T.surface,zIndex:210,transform:open?"translateX(0)":"translateX(-100%)",transition:"transform .25s cubic-bezier(.4,0,.2,1)",display:"flex",flexDirection:"column",boxShadow:open?"4px 0 24px rgba(0,0,0,0.1)":"none"}}>
+      {/* Header */}
+      <div style={{padding:"20px 20px 16px",borderBottom:`1px solid ${T.border}`}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16}}>
+          <div style={{display:"flex",alignItems:"center",gap:10}}>
+            <div style={{width:40,height:40,borderRadius:20,background:ROLE_BG[activeRole]||T.surfaceAlt,display:"flex",alignItems:"center",justifyContent:"center"}}>{ROLE_ICON[activeRole||user.roles[0]](ROLE_COLOR[activeRole]||T.textSecondary,18)}</div>
+            <div><div style={{fontSize:15,fontWeight:700}}>{user.name}</div><div style={{fontSize:11,color:T.textTertiary}}>{ROLE_LABEL[activeRole]}</div></div>
+          </div>
+          <button onClick={onClose} style={{background:"none",border:"none",cursor:"pointer",padding:4,display:"flex"}}>{I.x(T.textTertiary,20)}</button>
+        </div>
+      </div>
+
+      {/* Role list */}
+      <div style={{flex:1,overflow:"auto",padding:"12px 12px"}}>
+        <div style={{fontSize:11,fontWeight:600,color:T.textTertiary,padding:"8px 8px 6px",textTransform:"uppercase",letterSpacing:"0.05em"}}>画面を切り替え</div>
+        {user.roles.map(r=>{
+          const active=r===activeRole;
+          return <button key={r} onClick={()=>{onSwitchRole(r);onClose();}} style={{display:"flex",alignItems:"center",gap:12,width:"100%",padding:"12px",borderRadius:T.radius,border:"none",background:active?ROLE_BG[r]:"transparent",cursor:"pointer",fontFamily:T.font,textAlign:"left",marginBottom:2,transition:"background .15s"}}
+            onMouseEnter={e=>{if(!active)e.currentTarget.style.background=T.surfaceAlt;}}
+            onMouseLeave={e=>{if(!active)e.currentTarget.style.background="transparent";}}>
+            <div style={{width:38,height:38,borderRadius:19,background:active?`${ROLE_COLOR[r]}18`:T.surfaceAlt,display:"flex",alignItems:"center",justifyContent:"center"}}>{ROLE_ICON[r](active?ROLE_COLOR[r]:T.textTertiary,18)}</div>
+            <div style={{flex:1}}>
+              <div style={{fontSize:14,fontWeight:active?700:500,color:active?ROLE_COLOR[r]:T.text}}>{ROLE_LABEL[r]}</div>
+              <div style={{fontSize:11,color:T.textTertiary}}>{ROLE_DESC[r]}</div>
+            </div>
+            {active&&<div style={{width:8,height:8,borderRadius:4,background:ROLE_COLOR[r]}}/>}
+          </button>;
+        })}
+      </div>
+
+      {/* Footer */}
+      <div style={{padding:16,borderTop:`1px solid ${T.border}`}}>
+        <button onClick={onLogout} style={{display:"flex",alignItems:"center",gap:10,width:"100%",padding:"12px",borderRadius:T.radius,border:"none",background:"transparent",cursor:"pointer",fontFamily:T.font,fontSize:14,color:T.textSecondary,fontWeight:500}}
+          onMouseEnter={e=>e.currentTarget.style.background=T.surfaceAlt}
+          onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+          {I.logout(T.textTertiary,18)}<span>ログアウト</span>
+        </button>
+      </div>
+    </div>
+  </>;
+}
+
+function MenuBtn({onClick}){return <button onClick={onClick} style={{background:"none",border:"none",cursor:"pointer",padding:4,display:"flex"}}>{I.menu(T.text,22)}</button>;}
+
+/* ═══════════════════════════════════════════════
+   SUPPLIES PANEL (shared across all roles)
+   ═══════════════════════════════════════════════ */
+function SuppliesPanel({supplies,setSupplies,users,currentUserId,isAdmin}){
+  const[sf,setSf]=useState(null);
+  const[toast,setToast]=useState({m:"",v:false});
+  const sh=m=>{setToast({m,v:true});setTimeout(()=>setToast(p=>({...p,v:false})),2e3);};
+  const list=isAdmin?supplies:supplies.filter(s=>s.userId===currentUserId);
+  const total=list.reduce((a,s)=>a+(Number(s.amount)||0),0);
+  const save=f=>{if(f.id)setSupplies(prev=>prev.map(s=>s.id===f.id?f:s));else setSupplies(prev=>[...prev,{...f,id:Math.max(0,...prev.map(s=>s.id))+1}]);setSf(null);sh("保存しました");};
+
+  return <>
+    <KPIRow items={[{icon:I.shoppingBag(T.textSecondary,18),label:isAdmin?"備品合計":"自分の備品",value:fmt(total),color:T.blue},{icon:I.memo(T.textSecondary,18),label:"件数",value:list.length,color:T.textSecondary}]}/>
+    <div style={{padding:"0 16px 12px"}}><Btn onClick={()=>setSf({date:new Date().toISOString().slice(0,10),userId:currentUserId,item:"",amount:"",note:"",receipt:null})} icon={I.plus("#fff",18)}>備品を追加</Btn></div>
+    {[...list].sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(s=>{
+      const uN=uName(s.userId,users);
+      return <div key={s.id} style={{padding:"14px 16px",background:T.surface,borderBottom:`1px solid ${T.border}`}}>
+        <div style={{display:"flex",gap:12}}>
+          <div style={{width:44,height:44,borderRadius:T.radius,background:T.blueSoft,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>{I.shoppingBag(T.blue,18)}</div>
+          <div style={{flex:1,minWidth:0}}>
+            <div style={{fontSize:14,fontWeight:600}}>{s.item}</div>
+            <div style={{fontSize:12,color:T.textTertiary,marginTop:2}}>{s.date}{uN&&` · ${uN}`}{s.note&&` · ${s.note}`}</div>
+            {s.receipt&&<div style={{marginTop:8,width:60,height:60,borderRadius:T.radiusSm,overflow:"hidden",background:T.surfaceAlt}}><img src={s.receipt} alt="領収書" style={{width:"100%",height:"100%",objectFit:"cover"}}/></div>}
+          </div>
+          <div style={{textAlign:"right",flexShrink:0}}>
+            <div style={{fontSize:15,fontWeight:700,fontFamily:T.mono,color:T.red}}>{fmt(s.amount)}</div>
+            {(isAdmin||s.userId===currentUserId)&&<button onClick={()=>setSf({...s})} style={{background:"none",border:`1px solid ${T.border}`,borderRadius:4,padding:"4px 8px",fontSize:11,color:T.blue,cursor:"pointer",fontFamily:T.font,marginTop:6}}>編集</button>}
+          </div>
+        </div>
+      </div>;
+    })}
+    {list.length===0&&<div style={{textAlign:"center",padding:48,color:T.textTertiary}}><div style={{marginBottom:8,opacity:.3}}>{I.shoppingBag(T.textTertiary,40)}</div><div style={{fontSize:14}}>備品の購入履歴はありません</div></div>}
+
+    {sf&&<div onClick={()=>setSf(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.4)",zIndex:1e3,display:"flex",alignItems:"flex-end"}}><div onClick={e=>e.stopPropagation()} style={{background:T.surface,borderRadius:`${T.radiusLg}px ${T.radiusLg}px 0 0`,width:"100%",maxWidth:480,margin:"0 auto",padding:"24px 20px 32px",maxHeight:"85vh",overflow:"auto"}}>
+      <div style={{width:36,height:4,borderRadius:2,background:T.border,margin:"0 auto 16px"}}/>
+      <div style={{fontSize:17,fontWeight:700,marginBottom:20}}>{sf.id?"備品編集":"備品追加"}</div>
+      <Field label="品名" value={sf.item} onChange={v=>setSf(p=>({...p,item:v}))} placeholder="例: 梱包テープ" required/>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0 12px"}}>
+        <Field label="日付" type="date" value={sf.date} onChange={v=>setSf(p=>({...p,date:v}))} required/>
+        <Field label="金額" type="number" value={sf.amount} onChange={v=>setSf(p=>({...p,amount:v}))} suffix="円" required/>
+      </div>
+      {isAdmin&&<Field label="購入者" value={sf.userId} onChange={v=>setSf(p=>({...p,userId:v}))} options={users.filter(u=>u.active!==false).map(u=>({value:u.id,label:u.name}))}/>}
+      <Field label="備考" value={sf.note} onChange={v=>setSf(p=>({...p,note:v}))} placeholder="メモ"/>
+      <div style={{marginBottom:16}}>
+        <label style={{fontSize:13,fontWeight:500,color:T.textSecondary,marginBottom:6,display:"block"}}>領収書</label>
+        {sf.receipt?<div style={{position:"relative",width:120,height:120,borderRadius:T.radius,overflow:"hidden",background:T.surfaceAlt}}>
+          <img src={sf.receipt} alt="領収書" style={{width:"100%",height:"100%",objectFit:"cover"}}/>
+          <button onClick={()=>setSf(p=>({...p,receipt:null}))} style={{position:"absolute",top:4,right:4,width:24,height:24,borderRadius:12,background:"rgba(0,0,0,0.5)",border:"none",color:"#fff",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>{I.x("#fff",14)}</button>
+        </div>
+        :<label style={{display:"flex",flexDirection:"column",alignItems:"center",padding:"20px 16px",border:`2px dashed ${T.border}`,borderRadius:T.radius,cursor:"pointer",background:T.surfaceAlt}}>
+          <input type="file" accept="image/*" onChange={e=>{const file=e.target.files?.[0];if(!file)return;const r=new FileReader();r.onload=ev=>setSf(p=>({...p,receipt:ev.target.result}));r.readAsDataURL(file);e.target.value="";}} style={{display:"none"}}/>
+          <div style={{marginBottom:4,opacity:.4}}>{I.camera(T.textTertiary,24)}</div>
+          <div style={{fontSize:13,fontWeight:600,color:T.text}}>領収書を撮影</div>
+        </label>}
+      </div>
+      <div style={{display:"flex",gap:8}}>
+        <Btn onClick={()=>setSf(null)} variant="secondary">キャンセル</Btn>
+        <Btn onClick={()=>save(sf)} disabled={!sf.item||!sf.amount}>保存</Btn>
+      </div>
+      {sf.id&&(isAdmin||sf.userId===currentUserId)&&<button onClick={()=>{setSupplies(prev=>prev.filter(s=>s.id!==sf.id));setSf(null);sh("削除しました");}} style={{width:"100%",marginTop:12,padding:12,background:"none",border:"none",color:T.red,fontSize:13,fontWeight:600,cursor:"pointer",fontFamily:T.font}}>この備品を削除</button>}
+    </div></div>}
+    <Toast m={toast.m} v={toast.v}/>
+  </>;
+}
+
+/* ═══════════════════════════════════════════════
+   PHOTOGRAPHER VIEW
+   ═══════════════════════════════════════════════ */
+function PhotoV({user,activeRole,products,setProducts,supplies,setSupplies,users,onLogout,onSwitchRole}){
+  const[scr,setScr]=useState("home");const[eId,setEId]=useState(null);const[t,sT]=useState({m:"",v:false});
+  const[ptab,setPtab]=useState("draft");const[drawer,setDrawer]=useState(false);
+  const sh=m=>{sT({m,v:true});setTimeout(()=>sT(p=>({...p,v:false})),2e3);};
+
+  // Only show items not yet taken by lister
+  const my=products.filter(p=>p.photographerId===user.id&&!p.listerId);
+  const drafts=my.filter(p=>p.status==="draft");
+  const completed=my.filter(p=>p.status==="photographed");
+
+  const nw=()=>{const id=nextPId(products);setProducts(prev=>[...prev,{id,title:"",photos:[],photographerId:user.id,photoDate:new Date().toISOString().slice(0,10),category:"",size:"",color:"",condition:"",bust:"",length:"",shoulder:"",sleeve:"",waist:"",hip:"",brand:"",memo:"",listerId:"",listDate:"",platforms:[],soldDate:"",soldPlatform:"",price:"",shipping:"",commission:"",shipperId:"",shipDate:"",status:"draft"}]);setEId(id);setScr("edit");};
+
+  const p=eId?products.find(x=>x.id===eId):null;
+  const up=(k,v)=>setProducts(prev=>prev.map(x=>x.id===eId?{...x,[k]:v}:x));
+
+  // Mark as complete
+  const markComplete=(id)=>{setProducts(prev=>prev.map(x=>x.id===id?{...x,status:"photographed"}:x));sh("完了にしました");};
+  // Revert to draft
+  const markDraft=(id)=>{setProducts(prev=>prev.map(x=>x.id===id?{...x,status:"draft"}:x));sh("下書きに戻しました");};
+
+  if(scr==="edit"&&p){
+    const photos=p.photos||[];
+    const addPhotos=(e)=>{const files=Array.from(e.target.files).slice(0,MAX_PHOTOS-photos.length);files.forEach(file=>{const reader=new FileReader();reader.onload=(ev)=>{setProducts(prev=>prev.map(x=>x.id===eId?{...x,photos:[...(x.photos||[]),{id:Date.now()+Math.random(),url:ev.target.result,name:file.name}]}:x));};reader.readAsDataURL(file);});e.target.value="";};
+    const removePhoto=(pid)=>setProducts(prev=>prev.map(x=>x.id===eId?{...x,photos:(x.photos||[]).filter(ph=>ph.id!==pid)}:x));
+    const movePhoto=(idx,dir)=>{const arr=[...(p.photos||[])];const ni=idx+dir;if(ni<0||ni>=arr.length)return;[arr[idx],arr[ni]]=[arr[ni],arr[idx]];setProducts(prev=>prev.map(x=>x.id===eId?{...x,photos:arr}:x));};
+
+    return <div style={{minHeight:"100vh",background:T.bg,paddingBottom:32}}>
+      <TopBar title={`商品 ${p.id}`} left={<BackBtn onClick={()=>{setScr("home");setEId(null);sh("保存しました");}}/>}/>
+      <div style={{padding:16,maxWidth:480,margin:"0 auto"}}>
+        <Card>
+          <CardTitle icon={I.image(T.textSecondary,18)}>商品写真 <span style={{fontWeight:400,color:T.textTertiary,fontSize:12,marginLeft:"auto"}}>{photos.length}/{MAX_PHOTOS}</span></CardTitle>
+          {photos.length>0&&<div style={{display:"grid",gridTemplateColumns:"repeat(4, 1fr)",gap:8,marginBottom:12}}>
+            {photos.map((ph,i)=><div key={ph.id} style={{position:"relative",aspectRatio:"1",borderRadius:T.radiusSm,overflow:"hidden",background:T.surfaceAlt}}>
+              <img src={ph.url} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/>
+              {i===0&&<div style={{position:"absolute",top:4,left:4,background:T.accent,color:"#fff",fontSize:9,fontWeight:700,padding:"2px 6px",borderRadius:3}}>Cover</div>}
+              <button onClick={()=>removePhoto(ph.id)} style={{position:"absolute",top:4,right:4,width:22,height:22,borderRadius:11,background:"rgba(0,0,0,0.5)",border:"none",color:"#fff",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>{I.x("#fff",12)}</button>
+              <div style={{position:"absolute",bottom:0,left:0,right:0,display:"flex"}}>{i>0&&<button onClick={()=>movePhoto(i,-1)} style={{flex:1,background:"rgba(0,0,0,0.35)",border:"none",color:"#fff",fontSize:9,padding:3,cursor:"pointer"}}>◀</button>}{i<photos.length-1&&<button onClick={()=>movePhoto(i,1)} style={{flex:1,background:"rgba(0,0,0,0.35)",border:"none",color:"#fff",fontSize:9,padding:3,cursor:"pointer"}}>▶</button>}</div>
+            </div>)}
+            {photos.length<MAX_PHOTOS&&<label style={{aspectRatio:"1",borderRadius:T.radiusSm,border:`2px dashed ${T.border}`,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",cursor:"pointer",background:T.surfaceAlt}}><input type="file" accept="image/*" multiple onChange={addPhotos} style={{display:"none"}}/>{I.plus(T.textTertiary,20)}</label>}
+          </div>}
+          {photos.length===0&&<label style={{display:"flex",flexDirection:"column",alignItems:"center",padding:"28px 16px",border:`2px dashed ${T.border}`,borderRadius:T.radius,cursor:"pointer",background:T.surfaceAlt}}>
+            <input type="file" accept="image/*" multiple onChange={addPhotos} style={{display:"none"}}/>
+            <div style={{marginBottom:8,opacity:.4}}>{I.camera(T.textTertiary,32)}</div>
+            <div style={{fontSize:14,fontWeight:600,color:T.text}}>写真を追加</div>
+            <div style={{fontSize:12,color:T.textTertiary,marginTop:4}}>タップして選択（最大{MAX_PHOTOS}枚）</div>
+          </label>}
+        </Card>
+
+        <Card>
+          <CardTitle icon={I.tag(T.textSecondary,18)}>基本情報</CardTitle>
+          <Field label="カテゴリ" value={p.category} onChange={v=>up("category",v)} options={CATEGORIES} required/>
+          <Field label="ブランド" value={p.brand} onChange={v=>up("brand",v)} placeholder="ブランド名"/>
+          <Field label="サイズ" value={p.size} onChange={v=>up("size",v)} options={SIZES} required/>
+          <Field label="カラー" value={p.color} onChange={v=>up("color",v)} options={COLORS_L}/>
+          <Field label="状態" value={p.condition} onChange={v=>up("condition",v)} options={CONDITIONS}/>
+        </Card>
+
+        <Card>
+          <CardTitle icon={I.ruler(T.textSecondary,18)}>採寸 (cm)</CardTitle>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0 12px"}}>
+            <Field label="身幅" value={p.bust} onChange={v=>up("bust",v)} type="number" suffix="cm"/>
+            <Field label="着丈" value={p.length} onChange={v=>up("length",v)} type="number" suffix="cm"/>
+            <Field label="肩幅" value={p.shoulder} onChange={v=>up("shoulder",v)} type="number" suffix="cm"/>
+            <Field label="袖丈" value={p.sleeve} onChange={v=>up("sleeve",v)} type="number" suffix="cm"/>
+            <Field label="ウエスト" value={p.waist} onChange={v=>up("waist",v)} type="number" suffix="cm"/>
+            <Field label="ヒップ" value={p.hip} onChange={v=>up("hip",v)} type="number" suffix="cm"/>
+          </div>
+        </Card>
+
+        <Card style={{marginBottom:20}}>
+          <CardTitle icon={I.memo(T.textSecondary,18)}>メモ</CardTitle>
+          <Field value={p.memo} onChange={v=>up("memo",v)} placeholder="特記事項があれば入力"/>
+        </Card>
+
+        <div style={{display:"flex",gap:8}}>
+          <Btn onClick={()=>{setScr("home");setEId(null);sh("下書き保存しました");}} variant="secondary">下書き保存</Btn>
+          <Btn onClick={()=>{up("status","photographed");setScr("home");setEId(null);sh("完了にしました");}}>完了にする</Btn>
+        </div>
+      </div><Toast m={t.m} v={t.v}/>
+    </div>;
+  }
+
+  const Empty=({icon,text})=><div style={{textAlign:"center",padding:48,color:T.textTertiary}}><div style={{marginBottom:8,opacity:.3}}>{icon}</div><div style={{fontSize:14}}>{text}</div></div>;
+
+  return <div style={{minHeight:"100vh",background:T.bg,paddingBottom:72}}>
+    <SideDrawer open={drawer} onClose={()=>setDrawer(false)} user={user} activeRole={activeRole} onSwitchRole={onSwitchRole} onLogout={onLogout}/>
+    <TopBar title="撮影" left={<MenuBtn onClick={()=>setDrawer(true)}/>}/>
+
+    <div style={{padding:"8px 16px 0"}}><Btn onClick={nw} icon={I.plus("#fff",18)}>新しい商品を撮影</Btn></div>
+
+    <NavBar tabs={[
+      {id:"draft",iconFn:I.edit,label:"下書き",badge:drafts.length},
+      {id:"done",iconFn:I.check,label:"完了",badge:0},
+      {id:"supplies",iconFn:I.shoppingBag,label:"備品",badge:0},
+    ]} active={ptab} onChange={setPtab}/>
+
+    {/* ── TAB: 下書き ── */}
+    {ptab==="draft"&&<>
+      <KPIRow items={[{icon:I.edit(T.textSecondary,18),label:"下書き",value:drafts.length,color:drafts.length?T.amber:T.textTertiary}]}/>
+      {drafts.length>0?drafts.map(x=><div key={x.id} style={{padding:"12px 16px",background:T.surface,borderBottom:`1px solid ${T.border}`}}>
+        <div style={{display:"flex",gap:12,marginBottom:10}}>
+          <Thumb product={x} size={64}/>
+          <div style={{flex:1}}>
+            <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4}}>
+              <span style={{fontSize:13,fontWeight:700,fontFamily:T.mono}}>{x.id}</span>
+              <span style={{fontSize:11,padding:"3px 8px",borderRadius:4,background:T.amberSoft,color:T.amber,fontWeight:600}}>下書き</span>
+            </div>
+            <div style={{fontSize:13,color:T.textSecondary}}>{[x.category,x.size,x.color].filter(Boolean).join(" / ")||"未入力"}</div>
+            <div style={{fontSize:11,color:T.textTertiary,marginTop:2}}>{x.brand||""}{x.photoDate&&` · ${x.photoDate}`}</div>
+          </div>
+        </div>
+        <div style={{display:"flex",gap:8}}>
+          <Btn onClick={()=>{setEId(x.id);setScr("edit");}} variant="secondary" icon={I.edit(T.textSecondary,14)} style={{height:42,fontSize:13}}>編集</Btn>
+          <Btn onClick={()=>markComplete(x.id)} icon={I.check("#fff",14)} style={{height:42,fontSize:13}}>完了にする</Btn>
+        </div>
+      </div>)
+      :<Empty icon={I.edit(T.textTertiary,40)} text="下書きはありません"/>}
+    </>}
+
+    {/* ── TAB: 完了 ── */}
+    {ptab==="done"&&<>
+      <KPIRow items={[{icon:I.check(T.textSecondary,18),label:"完了",value:completed.length,color:T.green}]}/>
+      {completed.length>0?completed.map(x=><div key={x.id} style={{padding:"12px 16px",background:T.surface,borderBottom:`1px solid ${T.border}`}}>
+        <div style={{display:"flex",gap:12,marginBottom:10}}>
+          <Thumb product={x} size={64}/>
+          <div style={{flex:1}}>
+            <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4}}>
+              <span style={{fontSize:13,fontWeight:700,fontFamily:T.mono}}>{x.id}</span>
+              <span style={{fontSize:11,padding:"3px 8px",borderRadius:4,background:T.greenSoft,color:T.green,fontWeight:600}}>完了</span>
+            </div>
+            <div style={{fontSize:13,color:T.textSecondary}}>{[x.category,x.size,x.color].filter(Boolean).join(" / ")}</div>
+            <div style={{fontSize:11,color:T.textTertiary,marginTop:2}}>{x.brand||""}{x.photoDate&&` · ${x.photoDate}`}{x.photos?.length>0&&` · 写真${x.photos.length}枚`}</div>
+          </div>
+        </div>
+        <div style={{display:"flex",gap:8}}>
+          <Btn onClick={()=>{setEId(x.id);setScr("edit");}} variant="secondary" icon={I.edit(T.textSecondary,14)} style={{height:42,fontSize:13}}>編集</Btn>
+          <Btn onClick={()=>markDraft(x.id)} variant="ghost" style={{height:42,fontSize:13,color:T.textTertiary}}>下書きに戻す</Btn>
+        </div>
+      </div>)
+      :<Empty icon={I.check(T.textTertiary,40)} text="完了した商品はありません"/>}
+    </>}
+
+    {ptab==="supplies"&&<SuppliesPanel supplies={supplies} setSupplies={setSupplies} users={users} currentUserId={user.id} isAdmin={false}/>}
+
+    <Toast m={t.m} v={t.v}/>
+  </div>;
+}
+
+/* ═══════════════════════════════════════════════
+   LISTER VIEW
+   ═══════════════════════════════════════════════ */
+function ListV({user,activeRole,products,setProducts,supplies,setSupplies,users,onLogout,onSwitchRole}){
+  const[scr,setScr]=useState("home");const[eId,setEId]=useState(null);const[srch,setSrch]=useState("");const[t,sT]=useState({m:"",v:false});const[drawer,setDrawer]=useState(false);
+  const sh=m=>{sT({m,v:true});setTimeout(()=>sT(p=>({...p,v:false})),2e3);};
+  const rdy=products.filter(p=>!p.listerId&&p.status==="photographed"),mine=products.filter(p=>p.listerId===user.id),unsold=mine.filter(p=>!p.soldDate),sold=mine.filter(p=>p.soldDate);
+  const fd=srch?products.find(p=>p.id.toLowerCase()===srch.toLowerCase()):null;
+  const claim=id=>{setProducts(prev=>prev.map(p=>p.id===id?{...p,listerId:user.id,status:"listed"}:p));setEId(id);setScr("listing");};
+  const p=eId?products.find(x=>x.id===eId):null;
+  const up=(k,v)=>setProducts(prev=>prev.map(x=>{if(x.id!==eId)return x;const u={...x,[k]:v};if(k==="soldPlatform"&&v&&u.price){const r={"メルカリ":.1,"ヤフーフリマ":.05,"ラクマ":.07,"ヤフオク":.088};u.commission=Math.round(Number(u.price)*(r[v]||.1));}if(k==="price"&&u.soldPlatform){const r={"メルカリ":.1,"ヤフーフリマ":.05,"ラクマ":.07,"ヤフオク":.088};u.commission=Math.round(Number(v)*(r[u.soldPlatform]||.1));}if(u.price&&u.soldPlatform&&!u.soldDate){u.soldDate=new Date().toISOString().slice(0,10);u.status="sold";}return u;}));
+
+  // Download all photos as individual files
+  const downloadPhotos=(product)=>{
+    const photos=product.photos||[];
+    if(!photos.length){sh("写真がありません");return;}
+    photos.forEach((ph,i)=>{
+      const a=document.createElement("a");
+      a.href=ph.url;
+      a.download=`${product.id}_${String(i+1).padStart(2,"0")}.jpg`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    });
+    sh(`${photos.length}枚ダウンロード開始`);
+  };
+
+  if(scr==="listing"&&p)return <div style={{minHeight:"100vh",background:T.bg,paddingBottom:32}}>
+    <TopBar title="出品登録" left={<BackBtn onClick={()=>{setScr("home");setEId(null);sh("保存しました");}}/>}/>
+    <div style={{padding:16,maxWidth:480,margin:"0 auto"}}>
+      {p.category&&<Card style={{background:T.purpleSoft,border:`1px solid ${T.purple}20`}}>
+        <CardTitle icon={I.camera(T.purple,16)}>撮影データ</CardTitle>
+        <div style={{fontSize:13,color:T.textSecondary,display:"flex",flexWrap:"wrap",gap:"4px 12px"}}>{[p.category,p.size,p.color,p.brand,p.condition].filter(Boolean).map((v,i)=><span key={i}>{v}</span>)}</div>
+        {(p.bust||p.length||p.waist)&&<div style={{fontSize:12,color:T.textTertiary,marginTop:6}}>{p.bust&&`身幅${p.bust} `}{p.length&&`着丈${p.length} `}{p.shoulder&&`肩幅${p.shoulder} `}{p.sleeve&&`袖丈${p.sleeve} `}{p.waist&&`W${p.waist} `}{p.hip&&`H${p.hip}`}</div>}
+      </Card>}
+
+      {/* Photo preview + download */}
+      {(p.photos?.length>0)&&<Card>
+        <CardTitle icon={I.image(T.textSecondary,18)}>商品写真 <span style={{fontWeight:400,color:T.textTertiary,fontSize:12,marginLeft:"auto"}}>{p.photos.length}枚</span></CardTitle>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(4, 1fr)",gap:6,marginBottom:14}}>
+          {p.photos.slice(0,8).map((ph,i)=><div key={ph.id} style={{position:"relative",aspectRatio:"1",borderRadius:T.radiusSm,overflow:"hidden",background:T.surfaceAlt}}>
+            <img src={ph.url} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/>
+            {i===0&&<div style={{position:"absolute",top:3,left:3,background:T.accent,color:"#fff",fontSize:8,fontWeight:700,padding:"1px 5px",borderRadius:3}}>Cover</div>}
+            {i===7&&p.photos.length>8&&<div style={{position:"absolute",inset:0,background:"rgba(0,0,0,0.5)",display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",fontSize:14,fontWeight:700}}>+{p.photos.length-8}</div>}
+          </div>)}
+        </div>
+        <Btn onClick={()=>downloadPhotos(p)} variant="secondary" icon={I.image(T.textSecondary,16)} style={{height:42,fontSize:13}}>写真を一括ダウンロード（{p.photos.length}枚）</Btn>
+      </Card>}
+
+      <Card>
+        <CardTitle icon={I.edit(T.textSecondary,18)}>出品情報</CardTitle>
+        <Field label="商品タイトル" value={p.title} onChange={v=>up("title",v)} placeholder="例: 美品 ブラック Mサイズ ニット"/>
+        <Field label="出品日" type="date" value={p.listDate} onChange={v=>up("listDate",v)}/>
+        <Field label="出品先" value={p.platforms} onChange={v=>up("platforms",v)} multiOptions={PLATFORMS}/>
+      </Card>
+      <Btn onClick={()=>{setScr("home");setEId(null);sh("保存しました");}} icon={I.check("#fff",18)}>保存する</Btn>
+    </div><Toast m={t.m} v={t.v}/>
+  </div>;
+
+  if(scr==="sales"&&p){const inc=calcInc(p.price,p.shipping,p.commission);return <div style={{minHeight:"100vh",background:T.bg,paddingBottom:32}}>
+    <TopBar title="販売入力" left={<BackBtn onClick={()=>{setScr("home");setEId(null);sh("保存しました");}}/>}/>
+    <div style={{padding:16,maxWidth:480,margin:"0 auto"}}>
+      <Card style={{background:T.blueSoft,border:`1px solid ${T.blue}20`}}>
+        <div style={{fontSize:13,fontWeight:600,color:T.blue}}>{p.id}</div>
+        <div style={{fontSize:14,color:T.textSecondary,marginTop:2}}>{p.title||`${p.category||""} ${p.color||""}`}</div>
+        {p.platforms?.length>0&&<div style={{fontSize:12,color:T.textTertiary,marginTop:4}}>出品先: {p.platforms.join(", ")}</div>}
+      </Card>
+      <Card>
+        <CardTitle icon={I.dollar(T.textSecondary,18)}>販売情報</CardTitle>
+        <Field label="販売場所" value={p.soldPlatform} onChange={v=>up("soldPlatform",v)} options={PLATFORMS} required/>
+        <Field label="販売日" type="date" value={p.soldDate} onChange={v=>up("soldDate",v)}/>
+        <Field label="販売価格" value={p.price} onChange={v=>up("price",v)} type="number" placeholder="0" suffix="円" required/>
+        <Field label="送料" value={p.shipping} onChange={v=>up("shipping",v)} type="number" placeholder="0" suffix="円"/>
+        <Field label="手数料（自動）" value={p.commission} onChange={v=>up("commission",v)} type="number" suffix="円"/>
+        {Number(p.price)>0&&<div style={{background:inc>0?T.greenSoft:T.redSoft,borderRadius:T.radius,padding:20,textAlign:"center",marginTop:8}}>
+          <div style={{fontSize:12,color:T.textTertiary,marginBottom:4}}>入金額</div>
+          <div style={{fontSize:28,fontWeight:700,color:inc>0?T.green:T.red,fontFamily:T.mono}}>{fmt(inc)}</div>
+        </div>}
+      </Card>
+      <Btn onClick={()=>{setScr("home");setEId(null);sh("保存しました");}} icon={I.check("#fff",18)}>保存する</Btn>
+    </div><Toast m={t.m} v={t.v}/>
+  </div>;}
+
+  // Tab-based segment control
+  const[ltab,setLtab]=useState("ready");
+
+  // Empty state component
+  const Empty=({icon,text})=><div style={{textAlign:"center",padding:48,color:T.textTertiary}}><div style={{marginBottom:8,opacity:.3}}>{icon}</div><div style={{fontSize:14}}>{text}</div></div>;
+
+  return <div style={{minHeight:"100vh",background:T.bg,paddingBottom:72}}>
+    <SideDrawer open={drawer} onClose={()=>setDrawer(false)} user={user} activeRole={activeRole} onSwitchRole={onSwitchRole} onLogout={onLogout}/>
+    <TopBar title="出品" left={<MenuBtn onClick={()=>setDrawer(true)}/>}/>
+
+    {/* Search bar - always visible */}
+    <div style={{padding:"8px 16px"}}><div style={{position:"relative",display:"flex",alignItems:"center"}}><div style={{position:"absolute",left:14,display:"flex"}}>{I.search(T.textTertiary,18)}</div><input value={srch} onChange={e=>setSrch(e.target.value)} placeholder="商品IDで検索" style={{width:"100%",padding:"12px 14px 12px 42px",border:`1.5px solid ${T.border}`,borderRadius:T.radius,fontSize:15,outline:"none",boxSizing:"border-box",fontFamily:T.font,background:T.surface,height:48}}/></div>
+      {fd&&<div style={{marginTop:10}}><ProdItem product={fd} onClick={()=>{}}/><div style={{display:"flex",gap:8,padding:"8px 0"}}><Btn onClick={()=>{setEId(fd.id);setScr("listing");setSrch("");}} variant="secondary" icon={I.edit(T.textSecondary,16)} style={{height:42,fontSize:13}}>出品</Btn><Btn onClick={()=>{setEId(fd.id);setScr("sales");setSrch("");}} icon={I.dollar("#fff",16)} style={{height:42,fontSize:13}}>販売入力</Btn></div></div>}
+      {srch&&!fd&&<div style={{fontSize:13,color:T.red,padding:12,textAlign:"center"}}>該当する商品が見つかりません</div>}
+    </div>
+
+    {/* Tab navigation */}
+    <NavBar tabs={[
+      {id:"ready",iconFn:I.inbox,label:"出品待ち",badge:rdy.length},
+      {id:"listing",iconFn:I.tag,label:"出品中",badge:0},
+      {id:"sold",iconFn:I.dollar,label:"販売済",badge:0},
+      {id:"supplies",iconFn:I.shoppingBag,label:"備品",badge:0},
+    ]} active={ltab} onChange={setLtab}/>
+
+    {/* ── TAB: 出品待ち ── */}
+    {ltab==="ready"&&<>
+      <KPIRow items={[{icon:I.inbox(T.textSecondary,18),label:"出品待ち",value:rdy.length,color:rdy.length?T.amber:T.textTertiary}]}/>
+      {rdy.length>0?rdy.map(pr=><div key={pr.id} style={{padding:"14px 16px",background:T.surface,borderBottom:`1px solid ${T.border}`}}>
+        <div style={{display:"flex",gap:12,marginBottom:10}}>
+          <Thumb product={pr} size={64}/>
+          <div style={{flex:1}}>
+            <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4}}><span style={{fontSize:13,fontWeight:700,color:T.text,fontFamily:T.mono}}>{pr.id}</span><StatusBadge status={pr.status}/></div>
+            <div style={{fontSize:13,color:T.textSecondary}}>{[pr.category,pr.size,pr.color].filter(Boolean).join(" / ")}</div>
+            <div style={{fontSize:11,color:T.textTertiary,marginTop:2}}>{uName(pr.photographerId,users)}{pr.brand&&` · ${pr.brand}`}{pr.photos?.length>0&&` · 写真${pr.photos.length}枚`}</div>
+          </div>
+        </div>
+        <div style={{display:"flex",gap:8}}>
+          {pr.photos?.length>0&&<Btn onClick={()=>downloadPhotos(pr)} variant="secondary" icon={I.image(T.textSecondary,14)} style={{height:44,fontSize:13}}>写真DL</Btn>}
+          <Btn onClick={()=>claim(pr.id)} icon={I.edit("#fff",16)} style={{height:44,fontSize:14}}>この商品を出品する</Btn>
+        </div>
+      </div>)
+      :<Empty icon={I.inbox(T.textTertiary,40)} text="出品待ちの商品はありません"/>}
+    </>}
+
+    {/* ── TAB: 出品中 ── */}
+    {ltab==="listing"&&<>
+      <KPIRow items={[{icon:I.tag(T.textSecondary,18),label:"出品中",value:unsold.length,color:T.blue}]}/>
+      {unsold.length>0?unsold.map(pr=><div key={pr.id} style={{padding:"12px 16px",background:T.surface,borderBottom:`1px solid ${T.border}`}}>
+        <div style={{display:"flex",gap:12,marginBottom:10}}>
+          <Thumb product={pr} size={64}/>
+          <div style={{flex:1,minWidth:0}}>
+            <div style={{fontSize:14,fontWeight:500,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{pr.title||`${pr.category||""} ${pr.color||""} ${pr.size||""}`}</div>
+            <div style={{fontSize:12,color:T.textTertiary,marginTop:2}}>{pr.platforms?.join(" / ")||"出品先未設定"} · {pr.listDate||"日付未設定"}</div>
+          </div>
+        </div>
+        <div style={{display:"flex",gap:8}}>
+          <Btn onClick={()=>{setEId(pr.id);setScr("listing");}} variant="secondary" icon={I.edit(T.textSecondary,14)} style={{height:42,fontSize:13}}>編集</Btn>
+          <Btn onClick={()=>{setEId(pr.id);setScr("sales");}} icon={I.dollar("#fff",14)} style={{height:42,fontSize:13}}>売れた！</Btn>
+        </div>
+      </div>)
+      :<Empty icon={I.tag(T.textTertiary,40)} text="出品中の商品はありません"/>}
+    </>}
+
+    {/* ── TAB: 販売済み ── */}
+    {ltab==="sold"&&<>
+      <KPIRow items={[{icon:I.dollar(T.textSecondary,18),label:"販売済",value:sold.length,color:T.green}]}/>
+      {sold.length>0?sold.map(pr=>{const inc=calcInc(pr.price,pr.shipping,pr.commission);return <button key={pr.id} onClick={()=>{setEId(pr.id);setScr("sales");}} style={{display:"flex",alignItems:"center",gap:12,width:"100%",textAlign:"left",background:T.surface,border:"none",padding:"12px 16px",cursor:"pointer",fontFamily:T.font,borderBottom:`1px solid ${T.border}`}}>
+        <Thumb product={pr} size={48}/>
+        <div style={{flex:1,minWidth:0}}><div style={{fontSize:13,fontWeight:500,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{pr.title||pr.soldPlatform}</div><div style={{fontSize:11,color:T.textTertiary}}>{pr.soldDate} · {pr.soldPlatform}</div></div>
+        <div style={{textAlign:"right"}}><div style={{fontSize:14,fontWeight:700,fontFamily:T.mono}}>{fmt(pr.price)}</div><div style={{fontSize:11,fontWeight:600,color:T.green}}>+{fmt(inc)}</div></div>
+      </button>;})
+      :<Empty icon={I.dollar(T.textTertiary,40)} text="販売済みの商品はありません"/>}
+    </>}
+
+    {ltab==="supplies"&&<SuppliesPanel supplies={supplies} setSupplies={setSupplies} users={users} currentUserId={user.id} isAdmin={false}/>}
+
+    <Toast m={t.m} v={t.v}/>
+  </div>;
+}
+
+/* ═══════════════════════════════════════════════
+   SHIPPER VIEW
+   ═══════════════════════════════════════════════ */
+function ShipV({user,activeRole,products,setProducts,supplies,setSupplies,users,onLogout,onSwitchRole}){
+  const[t,sT]=useState({m:"",v:false});const[stab,setStab]=useState("pending");const[drawer,setDrawer]=useState(false);
+  const sh=m=>{sT({m,v:true});setTimeout(()=>sT(p=>({...p,v:false})),2e3);};
+  const pend=products.filter(p=>p.status==="sold"&&!p.shipDate),done=products.filter(p=>p.shipDate).sort((a,b)=>b.shipDate.localeCompare(a.shipDate));
+  const mark=id=>{setProducts(prev=>prev.map(p=>p.id===id?{...p,shipDate:new Date().toISOString().slice(0,10),shipperId:user.id,status:"shipped"}:p));sh("発送完了");};
+  const Empty=({icon,text})=><div style={{textAlign:"center",padding:48,color:T.textTertiary}}><div style={{marginBottom:8,opacity:.3}}>{icon}</div><div style={{fontSize:14}}>{text}</div></div>;
+
+  return <div style={{minHeight:"100vh",background:T.bg,paddingBottom:72}}>
+    <SideDrawer open={drawer} onClose={()=>setDrawer(false)} user={user} activeRole={activeRole} onSwitchRole={onSwitchRole} onLogout={onLogout}/>
+    <TopBar title="発送" left={<MenuBtn onClick={()=>setDrawer(true)}/>}/>
+
+    <NavBar tabs={[
+      {id:"pending",iconFn:I.alert,label:"発送待ち",badge:pend.length},
+      {id:"done",iconFn:I.check,label:"発送済み",badge:0},
+      {id:"supplies",iconFn:I.shoppingBag,label:"備品",badge:0},
+    ]} active={stab} onChange={setStab}/>
+
+    {stab==="pending"&&<>
+      <KPIRow items={[{icon:I.alert(T.textSecondary,18),label:"発送待ち",value:pend.length,color:pend.length?T.red:T.green}]}/>
+      {pend.length>0?pend.map(pr=><div key={pr.id} style={{padding:"14px 16px",background:T.surface,borderBottom:`1px solid ${T.border}`}}>
+        <div style={{display:"flex",gap:12,marginBottom:12}}>
+          <Thumb product={pr} size={64}/>
+          <div style={{flex:1}}>
+            <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4}}><span style={{fontSize:13,fontWeight:700,fontFamily:T.mono}}>{pr.id}</span><StatusBadge status="shipping"/></div>
+            <div style={{fontSize:14,fontWeight:500}}>{pr.title||`${pr.category||""} ${pr.size||""}`}</div>
+            <div style={{fontSize:12,color:T.textTertiary,marginTop:2}}>{pr.soldPlatform} · {fmt(pr.price)} · {pr.soldDate}</div>
+          </div>
+        </div>
+        <Btn onClick={()=>mark(pr.id)} icon={I.check("#fff",18)} style={{height:46}}>発送完了</Btn>
+      </div>)
+      :<Empty icon={I.check(T.textTertiary,40)} text="発送待ちはありません"/>}
+    </>}
+
+    {stab==="done"&&<>
+      <KPIRow items={[{icon:I.check(T.textSecondary,18),label:"発送済み",value:done.length,color:T.green}]}/>
+      {done.length>0?done.map(pr=><div key={pr.id} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 16px",background:T.surface,borderBottom:`1px solid ${T.border}`}}>
+        <Thumb product={pr} size={44}/>
+        <div style={{flex:1}}>
+          <div style={{fontSize:13,fontWeight:600}}>{pr.title||pr.id}</div>
+          <div style={{fontSize:11,color:T.textTertiary}}>{pr.shipDate} · {pr.soldPlatform}</div>
+        </div>
+        <StatusBadge status="shipped"/>
+      </div>)
+      :<Empty icon={I.truck(T.textTertiary,40)} text="発送済みの商品はありません"/>}
+    </>}
+
+    {stab==="supplies"&&<SuppliesPanel supplies={supplies} setSupplies={setSupplies} users={users} currentUserId={user.id} isAdmin={false}/>}
+
+    <Toast m={t.m} v={t.v}/>
+  </div>;
+}
+
+/* ═══════════════════════════════════════════════
+   ADMIN VIEW
+   ═══════════════════════════════════════════════ */
+function AdminV({user,activeRole,products,setProducts,cashflow,setCashflow,supplies,setSupplies,users,setUsers,onLogout,onSwitchRole}){
+  const[tab,setTab]=useState("home");const[t,sT]=useState({m:"",v:false});const[cfF,setCfF]=useState(null);const[uf,setUf]=useState(null);const[drawer,setDrawer]=useState(false);
+  const[confirmDel,setConfirmDel]=useState(null);
+  const sh=m=>{sT({m,v:true});setTimeout(()=>sT(p=>({...p,v:false})),2e3);};
+  const soldP=products.filter(p=>p.status==="sold"||p.status==="shipped");
+  const tSales=soldP.reduce((a,p)=>a+(Number(p.price)||0),0);
+  const tProfit=soldP.reduce((a,p)=>a+calcInc(p.price,p.shipping,p.commission),0);
+  const tIn=cashflow.filter(c=>c.type==="income").reduce((a,c)=>a+(Number(c.amount)||0),0);
+  const tOut=cashflow.filter(c=>c.type==="expense").reduce((a,c)=>a+(Number(c.amount)||0),0);
+  const bal=tIn-tOut;const stk=products.filter(p=>p.status==="listed"||p.status==="photographed"||p.status==="draft").length;
+  const pend=products.filter(p=>p.status==="sold"&&!p.shipDate).length;
+  const savCf=f=>{if(f.id)setCashflow(prev=>prev.map(c=>c.id===f.id?f:c));else setCashflow(prev=>[...prev,{...f,id:Math.max(0,...prev.map(c=>c.id))+1}]);setCfF(null);sh("保存しました");};
+
+  const saveUser=f=>{
+    if(f._isNew){
+      const newU={id:f.id||`user${Date.now()}`,name:f.name,password:f.password,roles:f.roles,color:T.purple,active:true};
+      setUsers(prev=>[...prev,newU]);
+    }else{
+      setUsers(prev=>prev.map(u=>u.id===f.id?{...u,name:f.name,password:f.password,roles:f.roles,active:f.active!==false}:u));
+    }
+    setUf(null);sh("保存しました");
+  };
+  const deleteUser=id=>{setUsers(prev=>prev.filter(u=>u.id!==id));setUf(null);setConfirmDel(null);sh("削除しました");};
+
+  return <div style={{minHeight:"100vh",background:T.bg,paddingBottom:72}}>
+    <SideDrawer open={drawer} onClose={()=>setDrawer(false)} user={user} activeRole={activeRole} onSwitchRole={onSwitchRole} onLogout={onLogout}/>
+    <TopBar title="管理" left={<MenuBtn onClick={()=>setDrawer(true)}/>}/>
+    <NavBar tabs={[{id:"home",iconFn:I.home,label:"ホーム"},{id:"cashflow",iconFn:I.chart,label:"収支"},{id:"supplies",iconFn:I.shoppingBag,label:"備品"},{id:"users",iconFn:I.users,label:"メンバー"}]} active={tab} onChange={setTab}/>
+
+    {tab==="home"&&<>
+      <KPIRow items={[{icon:I.dollar(T.textSecondary,18),label:"売上",value:fmt(tSales),color:T.blue},{icon:I.chart(T.textSecondary,18),label:"利益",value:fmt(tProfit),color:T.green},{icon:I.pkg(T.textSecondary,18),label:"在庫",value:stk,color:T.purple}]}/>
+      <div style={{display:"flex",gap:1,background:T.border,borderRadius:T.radiusLg,overflow:"hidden",margin:"0 16px 12px"}}>
+        {[{l:"入金",v:fmt(tIn),c:T.green},{l:"出金",v:fmt(tOut),c:T.red},{l:"残高",v:fmt(bal),c:bal>=0?T.green:T.red}].map((x,i)=><div key={i} style={{flex:1,textAlign:"center",padding:"14px 8px",background:T.surface}}><div style={{fontSize:11,color:T.textTertiary}}>{x.l}</div><div style={{fontSize:15,fontWeight:700,color:x.c,fontFamily:T.mono}}>{x.v}</div></div>)}
+      </div>
+      {pend>0&&<div style={{margin:"0 16px 12px",background:T.redSoft,borderRadius:T.radius,padding:14,fontSize:13,color:T.red,fontWeight:600,textAlign:"center",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>{I.alert(T.red,16)}発送待ち {pend}件</div>}
+    </>}
+
+    {tab==="cashflow"&&<>
+      <div style={{padding:"12px 16px"}}><Btn onClick={()=>setCfF({date:new Date().toISOString().slice(0,10),type:"expense",category:"外注費",amount:"",note:""})} icon={I.plus("#fff",18)}>収支データ追加</Btn></div>
+      {cashflow.sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(c=><div key={c.id} style={{display:"flex",alignItems:"center",gap:12,padding:"14px 16px",background:T.surface,borderBottom:`1px solid ${T.border}`}}>
+        <div style={{width:40,height:40,borderRadius:T.radius,background:c.type==="income"?T.greenSoft:T.redSoft,display:"flex",alignItems:"center",justifyContent:"center"}}>{c.type==="income"?I.inbox(T.green,18):I.arrowL(T.red,18)}</div>
+        <div style={{flex:1}}><div style={{fontSize:14,fontWeight:600}}>{c.category}</div><div style={{fontSize:12,color:T.textTertiary}}>{c.date}{c.note&&` · ${c.note}`}</div></div>
+        <div style={{fontSize:15,fontWeight:700,color:c.type==="income"?T.green:T.red,fontFamily:T.mono}}>{c.type==="income"?"+":"-"}{fmt(c.amount)}</div>
+        <div style={{display:"flex",flexDirection:"column",gap:4}}><button onClick={()=>setCfF(c)} style={{background:"none",border:`1px solid ${T.border}`,borderRadius:4,padding:"4px 8px",fontSize:11,color:T.blue,cursor:"pointer",fontFamily:T.font}}>編集</button><button onClick={()=>{setCashflow(p=>p.filter(x=>x.id!==c.id));sh("削除");}} style={{background:"none",border:`1px solid ${T.red}30`,borderRadius:4,padding:"4px 8px",fontSize:11,color:T.red,cursor:"pointer",fontFamily:T.font}}>削除</button></div>
+      </div>)}
+      {cfF&&<div onClick={()=>setCfF(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.4)",zIndex:1e3,display:"flex",alignItems:"flex-end"}}><div onClick={e=>e.stopPropagation()} style={{background:T.surface,borderRadius:`${T.radiusLg}px ${T.radiusLg}px 0 0`,width:"100%",maxWidth:480,margin:"0 auto",padding:"24px 20px 32px"}}><div style={{width:36,height:4,borderRadius:2,background:T.border,margin:"0 auto 16px"}}/><div style={{fontSize:17,fontWeight:700,marginBottom:16}}>{cfF.id?"編集":"追加"}</div><CfForm form={cfF} onSave={savCf} onClose={()=>setCfF(null)}/></div></div>}
+    </>}
+
+    {/* ═══ SUPPLIES TAB ═══ */}
+    {tab==="supplies"&&<SuppliesPanel supplies={supplies} setSupplies={setSupplies} users={users} currentUserId={user.id} isAdmin={true}/>}
+
+    {/* ═══ USERS TAB ═══ */}
+    {tab==="users"&&<>
+      <div style={{padding:"12px 16px"}}><Btn onClick={()=>setUf({_isNew:true,id:"",name:"",password:"",roles:[],active:true})} icon={I.plus("#fff",18)}>メンバーを追加</Btn></div>
+
+      {/* Active members */}
+      <SH title="有効" count={users.filter(u=>u.active!==false).length}/>
+      {users.filter(u=>u.active!==false).map(u=><div key={u.id} style={{display:"flex",alignItems:"center",gap:14,padding:"14px 16px",background:T.surface,borderBottom:`1px solid ${T.border}`}}>
+        <div style={{width:44,height:44,borderRadius:22,background:T.surfaceAlt,display:"flex",alignItems:"center",justifyContent:"center"}}>{ROLE_ICON[u.roles[0]||"admin"](T.textSecondary,20)}</div>
+        <div style={{flex:1}}>
+          <div style={{fontSize:15,fontWeight:600}}>{u.name}</div>
+          <div style={{display:"flex",flexWrap:"wrap",gap:4,marginTop:4}}>{u.roles.map(r=><span key={r} style={{fontSize:11,padding:"2px 8px",borderRadius:4,background:ROLE_BG[r]||T.surfaceAlt,color:ROLE_COLOR[r]||T.textSecondary,fontWeight:600}}>{ROLE_LABEL[r]}</span>)}</div>
+        </div>
+        <button onClick={()=>setUf({...u})} style={{background:"none",border:`1px solid ${T.border}`,borderRadius:6,padding:"6px 12px",fontSize:12,color:T.blue,cursor:"pointer",fontFamily:T.font,fontWeight:500}}>編集</button>
+      </div>)}
+
+      {/* Inactive members */}
+      {users.filter(u=>u.active===false).length>0&&<>
+        <SH title="無効" count={users.filter(u=>u.active===false).length}/>
+        {users.filter(u=>u.active===false).map(u=><div key={u.id} style={{display:"flex",alignItems:"center",gap:14,padding:"14px 16px",background:T.surface,borderBottom:`1px solid ${T.border}`,opacity:.55}}>
+          <div style={{width:44,height:44,borderRadius:22,background:T.surfaceAlt,display:"flex",alignItems:"center",justifyContent:"center"}}>{ROLE_ICON[u.roles[0]||"admin"](T.textTertiary,20)}</div>
+          <div style={{flex:1}}>
+            <div style={{fontSize:15,fontWeight:600,color:T.textSecondary}}>{u.name}<span style={{fontSize:11,color:T.textTertiary,fontWeight:400,marginLeft:6}}>停止中</span></div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:4,marginTop:4}}>{u.roles.map(r=><span key={r} style={{fontSize:11,padding:"2px 8px",borderRadius:4,background:T.surfaceAlt,color:T.textTertiary,fontWeight:600}}>{ROLE_LABEL[r]}</span>)}</div>
+          </div>
+          <button onClick={()=>setUf({...u})} style={{background:"none",border:`1px solid ${T.border}`,borderRadius:6,padding:"6px 12px",fontSize:12,color:T.textTertiary,cursor:"pointer",fontFamily:T.font,fontWeight:500}}>編集</button>
+        </div>)}
+      </>}
+
+      {/* User edit/add modal */}
+      {uf&&<div onClick={()=>setUf(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.4)",zIndex:1e3,display:"flex",alignItems:"flex-end"}}><div onClick={e=>e.stopPropagation()} style={{background:T.surface,borderRadius:`${T.radiusLg}px ${T.radiusLg}px 0 0`,width:"100%",maxWidth:480,margin:"0 auto",padding:"24px 20px 32px",maxHeight:"85vh",overflow:"auto"}}>
+        <div style={{width:36,height:4,borderRadius:2,background:T.border,margin:"0 auto 16px"}}/>
+        <div style={{fontSize:17,fontWeight:700,marginBottom:20}}>{uf._isNew?"メンバー追加":"メンバー編集"}</div>
+
+        <Field label="名前" value={uf.name} onChange={v=>setUf(p=>({...p,name:v}))} placeholder="例: 田中太郎" required/>
+        {uf._isNew&&<Field label="ユーザーID" value={uf.id} onChange={v=>setUf(p=>({...p,id:v}))} placeholder="例: tanaka1（半角英数）"/>}
+        <Field label="パスワード" value={uf.password} onChange={v=>setUf(p=>({...p,password:v}))} placeholder="4桁以上" required/>
+
+        <div style={{marginBottom:20}}>
+          <label style={{fontSize:13,fontWeight:500,color:T.textSecondary,marginBottom:8,display:"block"}}>役割（複数選択可）<span style={{color:T.red}}> *</span></label>
+          <div style={{display:"flex",flexDirection:"column",gap:6}}>
+            {[{r:"admin",l:"管理者",d:"全データ閲覧・設定変更",c:T.red,bg:T.redSoft},
+              {r:"photographer",l:"撮影者",d:"商品の撮影・採寸データ入力",c:T.purple,bg:T.purpleSoft},
+              {r:"lister",l:"出品者",d:"商品の出品・販売入力",c:T.blue,bg:T.blueSoft},
+              {r:"shipper",l:"発送者",d:"発送処理",c:T.amber,bg:T.amberSoft}
+            ].map(({r,l,d,c,bg})=>{
+              const on=(uf.roles||[]).includes(r);
+              return <button key={r} onClick={()=>setUf(p=>({...p,roles:on?p.roles.filter(x=>x!==r):[...p.roles,r]}))} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 14px",borderRadius:T.radius,border:on?`2px solid ${c}`:`1.5px solid ${T.border}`,background:on?bg:T.surface,cursor:"pointer",fontFamily:T.font,width:"100%",textAlign:"left",transition:"all .15s"}}>
+                <div style={{width:36,height:36,borderRadius:18,background:on?`${c}18`:T.surfaceAlt,display:"flex",alignItems:"center",justifyContent:"center"}}>{ROLE_ICON[r](on?c:T.textTertiary,18)}</div>
+                <div style={{flex:1}}>
+                  <div style={{fontSize:14,fontWeight:600,color:on?c:T.text}}>{l}</div>
+                  <div style={{fontSize:11,color:T.textTertiary}}>{d}</div>
+                </div>
+                <div style={{width:22,height:22,borderRadius:6,border:on?`2px solid ${c}`:`1.5px solid ${T.border}`,display:"flex",alignItems:"center",justifyContent:"center",background:on?c:"transparent"}}>{on&&I.check("#fff",14)}</div>
+              </button>;
+            })}
+          </div>
+        </div>
+
+        {/* Active toggle inside modal */}
+        {!uf._isNew&&uf.id!=="admin"&&<div style={{marginBottom:20}}>
+          <label style={{fontSize:13,fontWeight:500,color:T.textSecondary,marginBottom:8,display:"block"}}>ステータス</label>
+          <button onClick={()=>setUf(p=>({...p,active:p.active===false?true:false}))} style={{display:"flex",alignItems:"center",gap:12,width:"100%",padding:"12px 14px",borderRadius:T.radius,border:`1.5px solid ${uf.active!==false?T.green:T.border}`,background:uf.active!==false?T.greenSoft:T.surfaceAlt,cursor:"pointer",fontFamily:T.font,textAlign:"left"}}>
+            <div style={{width:40,height:24,borderRadius:12,background:uf.active!==false?T.green:T.textTertiary,position:"relative",transition:"background .2s"}}>
+              <div style={{width:20,height:20,borderRadius:10,background:"#fff",position:"absolute",top:2,left:uf.active!==false?18:2,transition:"left .2s",boxShadow:"0 1px 3px rgba(0,0,0,0.2)"}}/>
+            </div>
+            <div style={{flex:1}}>
+              <div style={{fontSize:14,fontWeight:600,color:uf.active!==false?T.green:T.textSecondary}}>{uf.active!==false?"有効":"無効（ログイン不可）"}</div>
+              <div style={{fontSize:11,color:T.textTertiary}}>{uf.active!==false?"ログイン画面に表示されます":"ログイン画面に表示されません"}</div>
+            </div>
+          </button>
+        </div>}
+
+        <div style={{display:"flex",gap:8}}>
+          <Btn onClick={()=>setUf(null)} variant="secondary">キャンセル</Btn>
+          <Btn onClick={()=>saveUser(uf)} disabled={!uf.name||!uf.password||uf.roles.length===0}>保存</Btn>
+        </div>
+        {!uf._isNew&&uf.id!=="admin"&&<button onClick={()=>setConfirmDel(uf)} style={{width:"100%",marginTop:12,padding:12,background:"none",border:"none",color:T.red,fontSize:13,fontWeight:600,cursor:"pointer",fontFamily:T.font}}>このメンバーを削除</button>}
+      </div></div>}
+
+      {/* Delete confirmation dialog */}
+      {confirmDel&&<div onClick={()=>setConfirmDel(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.5)",zIndex:1100,display:"flex",alignItems:"center",justifyContent:"center",padding:24}}>
+        <div onClick={e=>e.stopPropagation()} style={{background:T.surface,borderRadius:T.radiusLg,padding:24,maxWidth:320,width:"100%",textAlign:"center"}}>
+          <div style={{width:48,height:48,borderRadius:24,background:T.redSoft,display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 16px"}}>{I.alert(T.red,24)}</div>
+          <div style={{fontSize:16,fontWeight:700,marginBottom:8}}>本当に削除しますか？</div>
+          <div style={{fontSize:13,color:T.textSecondary,marginBottom:20}}>「{confirmDel.name}」を完全に削除します。この操作は取り消せません。</div>
+          <div style={{display:"flex",gap:8}}>
+            <Btn onClick={()=>setConfirmDel(null)} variant="secondary">キャンセル</Btn>
+            <Btn onClick={()=>deleteUser(confirmDel.id)} variant="danger">削除する</Btn>
+          </div>
+        </div>
+      </div>}
+    </>}
+    <Toast m={t.m} v={t.v}/>
+  </div>;
+}
+
+function CfForm({form:init,onSave,onClose}){const[f,sF]=useState(init);const u=(k,v)=>sF(p=>({...p,[k]:v}));const cats=f.type==="income"?["メルカリ入金","その他入金"]:["外注費","仕入れ","備品","固定費","その他"];return <div><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0 12px"}}><Field label="日付" type="date" value={f.date} onChange={v=>u("date",v)} required/><Field label="種別" value={f.type} onChange={v=>u("type",v)} options={[{value:"income",label:"入金"},{value:"expense",label:"出金"}]}/></div><Field label="カテゴリ" value={f.category} onChange={v=>u("category",v)} options={cats}/><Field label="金額" type="number" value={f.amount} onChange={v=>u("amount",v)} required suffix="円"/><Field label="備考" value={f.note} onChange={v=>u("note",v)} placeholder="メモ"/><div style={{display:"flex",gap:8}}><Btn onClick={onClose} variant="secondary">キャンセル</Btn><Btn onClick={()=>onSave(f)} disabled={!f.date||!f.amount}>保存</Btn></div></div>;}
+
+/* ═══════════════════════════════════════════════
+   LOGIN & ROOT
+   ═══════════════════════════════════════════════ */
+function LoginScreen({users,onLogin}){
+  const[sel,setSel]=useState(null);const[pw,setPw]=useState("");const[err,setErr]=useState("");const[step,setStep]=useState("list");
+  const selUser=sel?users.find(u=>u.id===sel):null;
+
+  const tryLogin=()=>{
+    if(!selUser)return;
+    if(selUser.password!==pw){setErr("パスワードが違います");return;}
+    // If user has only one role, go straight in
+    if(selUser.roles.length===1){onLogin(selUser,selUser.roles[0]);return;}
+    // Multi-role: show role picker
+    setStep("role");
+  };
+
+  const pickRole=(role)=>onLogin(selUser,role);
+
+  return <div style={{minHeight:"100vh",background:T.surface,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:24}}>
+    <div style={{width:56,height:56,borderRadius:14,background:T.accent,display:"flex",alignItems:"center",justifyContent:"center",marginBottom:20}}>{I.pkg("#fff",28)}</div>
+    <h1 style={{fontSize:24,fontWeight:700,margin:"0 0 4px",letterSpacing:"-0.02em",color:T.text}}>外注管理</h1>
+    <p style={{fontSize:14,color:T.textTertiary,margin:"0 0 36px"}}>{step==="role"?"使用する画面を選んでください":"アカウントを選択してください"}</p>
+
+    {step==="list"&&<div style={{width:"100%",maxWidth:340,display:"flex",flexDirection:"column",gap:8}}>
+      {users.filter(u=>u.active!==false).map(u=><button key={u.id} onClick={()=>{setSel(u.id);setStep("pw");setPw("");setErr("");}} style={{display:"flex",alignItems:"center",gap:14,padding:"14px 16px",background:T.surface,borderRadius:T.radius,border:`1.5px solid ${T.border}`,cursor:"pointer",fontFamily:T.font,width:"100%",textAlign:"left",transition:"border-color .15s"}}
+        onMouseEnter={e=>e.currentTarget.style.borderColor=T.borderHover}
+        onMouseLeave={e=>e.currentTarget.style.borderColor=T.border}>
+        <div style={{width:40,height:40,borderRadius:20,background:T.surfaceAlt,display:"flex",alignItems:"center",justifyContent:"center"}}>{ROLE_ICON[u.roles[0]](T.textSecondary,18)}</div>
+        <div style={{flex:1}}><div style={{fontSize:15,fontWeight:600,color:T.text}}>{u.name}</div><div style={{fontSize:12,color:T.textTertiary}}>{rolesLabel(u.roles)}</div></div>
+        {I.arrowR(T.textTertiary,16)}
+      </button>)}
+    </div>}
+
+    {step==="pw"&&selUser&&<div style={{width:"100%",maxWidth:340}}>
+      <button onClick={()=>{setStep("list");setSel(null);setPw("");setErr("");}} style={{background:"none",border:"none",fontSize:14,color:T.textSecondary,cursor:"pointer",marginBottom:20,fontFamily:T.font,fontWeight:500,display:"flex",alignItems:"center",gap:4}}>{I.back(T.textSecondary,16)}戻る</button>
+      <div style={{textAlign:"center",marginBottom:28}}>
+        <div style={{width:56,height:56,borderRadius:28,background:T.surfaceAlt,display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 12px"}}>{ROLE_ICON[selUser.roles[0]](T.textSecondary,24)}</div>
+        <div style={{fontSize:18,fontWeight:700}}>{selUser.name}</div>
+        <div style={{fontSize:13,color:T.textTertiary,marginTop:2}}>{rolesLabel(selUser.roles)}</div>
+      </div>
+      <Field label="パスワード" type="password" value={pw} onChange={v=>{setPw(v);setErr("");}} placeholder="パスワードを入力"/>
+      {err&&<div style={{color:T.red,fontSize:13,fontWeight:500,marginBottom:12,textAlign:"center"}}>{err}</div>}
+      <Btn onClick={tryLogin} disabled={!pw}>ログイン</Btn>
+    </div>}
+
+    {step==="role"&&selUser&&<div style={{width:"100%",maxWidth:340}}>
+      <button onClick={()=>setStep("pw")} style={{background:"none",border:"none",fontSize:14,color:T.textSecondary,cursor:"pointer",marginBottom:20,fontFamily:T.font,fontWeight:500,display:"flex",alignItems:"center",gap:4}}>{I.back(T.textSecondary,16)}戻る</button>
+      <div style={{textAlign:"center",marginBottom:24}}>
+        <div style={{fontSize:16,fontWeight:700}}>{selUser.name}</div>
+        <div style={{fontSize:13,color:T.textTertiary,marginTop:2}}>どの画面を開きますか？</div>
+      </div>
+      <div style={{display:"flex",flexDirection:"column",gap:8}}>
+        {selUser.roles.map(r=><button key={r} onClick={()=>pickRole(r)} style={{display:"flex",alignItems:"center",gap:14,padding:"16px",background:T.surface,borderRadius:T.radius,border:`1.5px solid ${T.border}`,cursor:"pointer",fontFamily:T.font,width:"100%",textAlign:"left",transition:"border-color .15s"}}
+          onMouseEnter={e=>e.currentTarget.style.borderColor=T.borderHover}
+          onMouseLeave={e=>e.currentTarget.style.borderColor=T.border}>
+          <div style={{width:44,height:44,borderRadius:22,background:T.surfaceAlt,display:"flex",alignItems:"center",justifyContent:"center"}}>{ROLE_ICON[r](T.textSecondary,20)}</div>
+          <div style={{flex:1}}><div style={{fontSize:16,fontWeight:600}}>{ROLE_LABEL[r]}</div></div>
+          {I.arrowR(T.textTertiary,16)}
+        </button>)}
+      </div>
+    </div>}
+  </div>;
+}
+
+function App(){
+  const[products,setProducts]=useState(INIT_P);
+  const[cashflow,setCashflow]=useState(INIT_CF);
+  const[supplies,setSupplies]=useState(INIT_SUPPLIES);
+  const[users,setUsers]=useState(INIT_USERS);
+  const[user,setUser]=useState(null);
+  const[activeRole,setActiveRole]=useState(null);
+  const switchRole=(r)=>setActiveRole(r);
+  const pr={user,activeRole,products,setProducts,cashflow,setCashflow,supplies,setSupplies,users,setUsers,onLogout:()=>{setUser(null);setActiveRole(null);},onSwitchRole:switchRole};
+  return <>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+    <style>{`*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}body{font-family:${T.font};background:${T.bg};color:${T.text};-webkit-font-smoothing:antialiased}input:focus,select:focus{border-color:${T.accent}!important;box-shadow:0 0 0 3px rgba(0,0,0,.06)}::selection{background:rgba(0,0,0,.08)}input::placeholder{color:${T.textTertiary}}`}</style>
+    {!user?<LoginScreen users={users} onLogin={(u,role)=>{setUser(u);setActiveRole(role);}}/>:
+      activeRole==="admin"?<AdminV {...pr}/>:
+      activeRole==="photographer"?<PhotoV {...pr}/>:
+      activeRole==="lister"?<ListV {...pr}/>:
+      <ShipV {...pr}/>}
+  </>;
+}
+
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(React.createElement(App));
+</script>
+</body>
+</html>
